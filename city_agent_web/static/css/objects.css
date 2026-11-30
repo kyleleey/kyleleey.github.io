@@ -1,0 +1,8 @@
+/* Street objects section (obj-). */
+.obj-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 1rem; }
+.obj-tile { margin: 0; text-align: center; }
+.obj-tile video { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; background: #fff;
+  box-shadow: 0 0 0 1px #ececec; }
+.obj-tile figcaption { font-size: 0.82rem; color: #555; margin-top: 4px; line-height: 1.2; }
+@media (max-width: 900px) { .obj-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 640px) { .obj-grid { grid-template-columns: repeat(2, 1fr); } }

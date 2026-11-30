@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Building New York City with Agents">
+  <title>Building New York City with Agents</title>
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="stylesheet" href="./static/css/action.css">
+  <link rel="stylesheet" href="./static/css/workflow.css">
+  <link rel="stylesheet" href="./static/css/hierarchy.css">
+  <link rel="stylesheet" href="./static/css/skills.css">
+  <link rel="stylesheet" href="./static/css/objects.css">
+  <link rel="icon" href="./static/images/favicon.svg">
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">Building New York City with Agents</h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="https://kyleleey.github.io/">Zizhang Li</a><sup>1,2</sup>,</span>
+            <span class="author-block"><a href="https://machc.github.io/">Carlos Esteves</a><sup>2</sup>,</span>
+            <span class="author-block"><a href="https://whc.is/">Haochen Wang</a><sup>3</sup>,</span>
+            <span class="author-block"><a href="https://holynski.org/">Aleksander Hołyński</a><sup>3</sup>,</span>
+            <span class="author-block"><a href="https://www.cs.cornell.edu/~snavely/">Noah Snavely</a><sup>3</sup>,</span>
+            <span class="author-block"><a href="https://jiajunwu.com/">Jiajun Wu</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="https://amakadia.github.io/">Ameesh Makadia</a><sup>2</sup></span>
+          </div>
+          <div class="is-size-5 publication-authors publication-affils">
+            <span class="author-block"><sup>1</sup>Stanford University</span>
+            <span class="author-block"><sup>2</sup>Google Research</span>
+            <span class="author-block"><sup>3</sup>Google DeepMind</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <video id="teaser" autoplay muted loop playsinline controls poster="./static/images/teaser_poster.jpg">
+        <source src="./static/videos/teaser.mp4" type="video/mp4">
+      </video>
+      <h2 class="subtitle has-text-centered teaser-caption">
+        From a map location to an articulated, executable 3D building, for every building of a district:
+        coding agents with a structured building harness, scaled to the city by harness evolving.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            We present an agentic framework for reconstructing real-world cities as articulated 3D digital twins with
+            semantic parts, operable joints, carved openings and interior floors, starting from building map locations.
+            While prior works are restricted to static surface shells or generic procedural layouts, we equip coding
+            agents with a structured domain harness to synthesize faithful, executable 3D building programs. The harness
+            first retrieves and grounds multi-modal data from maps, street and aerial imagery, and web facts into a
+            specification fixing each building's coarse structure. Conditioned on this specification, the agent
+            iteratively programs the facades, architectural elements and shapes using a hierarchical building SDK,
+            refining with geometric and visual verifier checks. Furthermore, because scaling frontier agents across
+            thousands of buildings is prohibitively expensive, we introduce <em>harness evolving</em>, which distills
+            and merges recurring 3D structures from a small set of strong runs into tested skill functions to transfer
+            frontier capabilities to a low-cost agent. Experimental results across thousands of city buildings
+            demonstrate that our approach outperforms bare coding agents while scaling near-frontier accuracy and
+            diversity across an entire urban district at a fraction of the cost.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="bv-section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Interactive 3D buildings</h2>
+    <p class="section-lead has-text-justified">
+      Each model here is the output of one agent run: an executable <code>building.py</code> compiled to a URDF
+      with meshes. Every part is a named part of the program, so the same model can be shown with the build's own
+      material colours, as plain geometry, with a <em>semantic</em> class read from the part's name, or with one
+      colour per <em>instance</em> (URDF link). Doors, windows and other operable parts sit on revolute or
+      prismatic joints with their limits: drag the articulation slider to open them.
+    </p>
+    <div class="bv-wrap">
+      <div class="bv-grid" id="bv-gallery"></div>
+      <div class="bv-toolbar">
+        <div class="bv-seg" id="bv-looks">
+          <button data-look="rgb" class="is-on">RGB</button>
+          <button data-look="geometry">Geometry</button>
+          <button data-look="semantic">Semantic</button>
+          <button data-look="instance">Instance</button>
+        </div>
+        <div class="bv-tools">
+          <button id="bv-rotate">Auto-rotate</button>
+          <button id="bv-reset">Reset view</button>
+        </div>
+      </div>
+      <div class="bv-stage" id="bv-stage">
+        <div class="bv-label"><div class="bv-name" id="bv-name"></div><div class="bv-stats" id="bv-stats"></div></div>
+        <div class="bv-legend" id="bv-legend"></div>
+        <div class="bv-loading" id="bv-loading">loading model&hellip;</div>
+      </div>
+      <div class="bv-artic" id="bv-artic">
+        <label for="bv-slider">Articulation</label>
+        <input type="range" id="bv-slider" min="0" max="100" value="0">
+        <div class="bv-tools"><button id="bv-play">&#9654; Play</button></div>
+        <label class="bv-hl"><input type="checkbox" id="bv-hl"> highlight moving parts</label>
+      </div>
+      <p class="bv-hint">Pick a building above &middot; drag to rotate &middot; right-drag or shift-drag to pan &middot; scroll to zoom</p>
+      <p class="bv-note">The models may look slightly different from our Blender renders, since this page draws them with a web renderer.</p>
+    </div>
+  </div>
+  <script>window.BV_MODELS = [{"id": "nyc_algonquin", "name": "The Algonquin Hotel"}, {"id": "nyc_st_thomas", "name": "Saint Thomas Church"}, {"id": "nyc_grand_madison", "name": "The Grand Madison"}, {"id": "nyc_flatiron", "name": "Flatiron Building"}, {"id": "nyc_longacre", "name": "Longacre Theatre"}, {"id": "nyc_1501_broadway", "name": "1501 Broadway"}, {"id": "nyc_masonic_hall", "name": "Masonic Hall"}, {"id": "nyc_transfiguration", "name": "Church of the Transfiguration"}, {"id": "nyc_355_w29", "name": "355 West 29th Street"}, {"id": "nyc_7th_ave_loft", "name": "Loft on 7th Avenue"}, {"id": "nyc_355_w47", "name": "355 West 47th Street"}, {"id": "nyc_347_w44", "name": "347 West 44th Street"}, {"id": "nyc_21_e21", "name": "21 East 21st Street"}, {"id": "nyc_36_w47", "name": "36 West 47th Street"}, {"id": "nyc_mgm", "name": "MGM Building"}, {"id": "paris_pantheon", "name": "Panthéon"}, {"id": "paris_saint_sulpice", "name": "Église Saint-Sulpice"}, {"id": "paris_saint_germain", "name": "Église Saint-Germain-des-Prés"}, {"id": "paris_odeon", "name": "Odéon–Théâtre de l'Europe"}, {"id": "paris_senecterre", "name": "Hôtel de Sénecterre"}, {"id": "paris_montmorency", "name": "Hôtel de Montmorency"}, {"id": "paris_saint_joseph", "name": "Église Saint-Joseph-des-Carmes"}, {"id": "paris_comediens", "name": "Hôtel des Comédiens"}, {"id": "chicago_monadnock", "name": "Monadnock Building"}, {"id": "sf_transamerica", "name": "Transamerica Pyramid"}];</script>
+</section>
+
+
+<section class="section" id="act-section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Building in action</h2>
+    <p class="section-lead has-text-justified">
+      Two buildings, each built with two models: GPT-6-astra and the much cheaper Gemini-3.8-flash. This is a close
+      look at one build from the coding side, every code edit, compile and render as it happened; the next section
+      steps back to the stages these steps belong to.
+    </p>
+    <div class="act-picks">
+      <div class="act-seg" id="act-bld">
+        <button type="button" data-b="esb" class="is-on">Empire State Building<small>New York</small></button>
+        <button type="button" data-b="chapelle">Sainte-Chapelle<small>Paris</small></button>
+      </div>
+      <div class="act-seg" id="act-model">
+        <button type="button" data-m="gpt" class="is-on">GPT-6-astra</button>
+        <button type="button" data-m="gemini">Gemini-3.8-flash</button>
+      </div>
+    </div>
+    <div class="act-stage">
+      <video id="act-video" controls muted playsinline preload="none"></video>
+      <div class="act-missing is-hidden" id="act-missing">This run is still in progress; its video will appear here.</div>
+    </div>
+  </div>
+  <script>window.ACT_VIDEOS = {"esb_gpt": {"video": "static/videos/action/esb_gpt.mp4", "poster": "static/images/action/esb_gpt.jpg"}, "esb_gemini": {"video": "static/videos/action/esb_gemini.mp4", "poster": "static/images/action/esb_gemini.jpg"}, "chapelle_gpt": {"video": "static/videos/action/chapelle_gpt.mp4", "poster": "static/images/action/chapelle_gpt.jpg"}, "chapelle_gemini": {"video": "static/videos/action/chapelle_gemini.mp4", "poster": "static/images/action/chapelle_gemini.jpg"}};</script>
+</section>
+
+
+<section class="section" id="workflow">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">How a building is made</h2>
+    <div class="content has-text-justified">
+      <p>
+        One building, the Flatiron, from its map location to an articulated digital twin, and how strong runs
+        on a few buildings become skills for the whole city. The diagram plays on its own; click a step to jump to it.
+      </p>
+    </div>
+
+    <div class="wf" id="wf-root">
+      <div class="wf-steps" role="tablist" aria-label="Pipeline steps">
+        <button class="wf-step" data-step="0" role="tab"><span class="wf-num">1</span><span class="wf-lbl">Evidence</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="1" role="tab"><span class="wf-num">2</span><span class="wf-lbl">Spec</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="2" role="tab"><span class="wf-num">3</span><span class="wf-lbl">Program &amp; verify</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="3" role="tab"><span class="wf-num">4</span><span class="wf-lbl">L3&ndash;L5</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="4" role="tab"><span class="wf-num">5</span><span class="wf-lbl">Refine</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="5" role="tab"><span class="wf-num">6</span><span class="wf-lbl">Asset</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="6" role="tab"><span class="wf-num">7</span><span class="wf-lbl">Evolving</span><span class="wf-bar"><i></i></span></button>
+        <button class="wf-step" data-step="7" role="tab"><span class="wf-num">8</span><span class="wf-lbl">City</span><span class="wf-bar"><i></i></span></button>
+      </div>
+
+      <div class="wf-stage">
+
+        <div class="wf-panel" data-step="0" data-dur="9500">
+          <div class="wf-text">
+            <h3>Multi-modal evidence</h3>
+            <p>The harness retrieves the evidence, then the agent vets each image.</p>
+          </div>
+          <div class="wf-media wf-col" style="gap:12px">
+            <div class="wf-row">
+              <figure class="wf-fig wf-in" style="--d:.15s"><img src="./static/images/workflow/map.jpg" style="height:178px" alt="Map with the footprint and street-view poses"><figcaption>footprint + view poses</figcaption></figure>
+              <figure class="wf-fig wf-in" style="--d:.9s"><img src="./static/images/workflow/aerial.jpg" style="height:178px" alt="Aerial photo"><figcaption>aerial</figcaption></figure>
+              <figure class="wf-fig wf-in wf-photo" style="--d:1.4s"><img src="./static/images/workflow/street_mly.jpg" style="height:178px" alt="Street view"><figcaption>street view (posed)</figcaption></figure>
+              <figure class="wf-fig wf-in wf-photo" style="--d:1.8s"><img src="./static/images/workflow/street_pd.jpg" style="height:178px" alt="Web photo"><figcaption>web photo</figcaption></figure>
+            </div>
+            <div class="wf-row" style="align-items:flex-start; gap:14px">
+              <div class="wf-col" style="flex:1; gap:6px">
+                <div class="wf-chips wf-in" style="--d:.5s; justify-content:flex-start">
+                  <span class="wf-chip">building=office</span><span class="wf-chip">height=88 m</span>
+                  <span class="wf-chip">levels=21</span><span class="wf-chip">roof:shape=flat</span><span class="wf-chip">1 surveyed building:part</span>
+                </div>
+                <div class="wf-quote wf-in" style="--d:2.3s"><b>21 storeys on a triangular lot</b>: &ldquo;rises twenty-one stories from a triangular lot&rdquo;<span>National Historic Landmark nomination</span></div>
+                <div class="wf-quote wf-in" style="--d:2.7s"><b>18 openings wide</b>: &ldquo;eighteen window openings wide above the third story&rdquo;<span>NYC Landmarks Preservation Commission, 1966</span></div>
+                <div class="wf-quote wf-in" style="--d:3.1s"><b>floors 18&ndash;19</b>: &ldquo;nine double-height window openings&rdquo;<span>NYC Landmarks Preservation Commission, 1966</span></div>
+              </div>
+              <figure class="wf-fig wf-in" style="--d:3.6s">
+                <span class="wf-reject" style="--dx:4.3s"><img src="./static/images/workflow/rejected.jpg" style="height:150px" alt="Rejected construction photo"></span>
+                <figcaption style="max-width:150px">rejected: a construction frame,<br>not the exterior today</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="1" data-dur="9000">
+          <div class="wf-text">
+            <h3>Coarse specification</h3>
+            <p>The evidence is compiled into a specification that fixes the coarse building before any code is written:
+              <b>L0</b> the site, <b>L1</b> vertical mass zones, <b>L2</b> storey bands.</p>
+            <p>A draft comes straight from the map; the agent revises it from the photos and facts.</p>
+          </div>
+          <div class="wf-media wf-row" style="align-items:center; gap:8px">
+            <figure class="wf-fig wf-in" style="--d:.15s"><img src="./static/images/workflow/spec_L0.jpg" style="width:150px" alt="L0 site"><figcaption><b>L0</b> site</figcaption></figure>
+            <span class="wf-arrow wf-in" style="--d:.5s">&rarr;</span>
+            <figure class="wf-fig wf-in" style="--d:.7s">
+              <span class="wf-swap" style="--d2:2.4s; --t:5.5s"><img src="./static/images/workflow/spec_L1_z0.jpg" style="height:330px" alt="L1 draft"><img class="wf-b" src="./static/images/workflow/spec_L1_z.jpg" alt="L1 revised"></span>
+              <div class="wf-swap-lbl" style="--d2:2.4s; --t:5.5s; width:140px"><span class="wf-a">L1 draft: zones at 88 m</span><span class="wf-b">L1 revised: fill zones 84.2 m</span></div>
+            </figure>
+            <span class="wf-arrow wf-in" style="--d:1.1s">&rarr;</span>
+            <figure class="wf-fig wf-in" style="--d:1.3s">
+              <span class="wf-swap" style="--d2:2.4s; --t:5.5s"><img src="./static/images/workflow/spec_L2_z0.jpg" style="height:330px" alt="L2 draft"><img class="wf-b" src="./static/images/workflow/spec_L2_z.jpg" alt="L2 revised"></span>
+              <div class="wf-swap-lbl" style="--d2:2.4s; --t:5.5s; width:150px"><span class="wf-a">L2 draft: 22 &times; 4 m storeys</span><span class="wf-b">L2 revised: 21 storeys, 13 bands</span></div>
+            </figure>
+            <div class="wf-col wf-in" style="--d:1.9s; max-width:170px; gap:5px; margin-left:6px">
+              <div class="wf-cap" style="text-align:left">what the agent changed, and why:</div>
+              <div class="wf-msg">storeys 22 &rarr; 21<br><span style="color:#6e7781">exterior rows + recessed penthouse</span></div>
+              <div class="wf-msg">1 band &rarr; 13 bands<br><span style="color:#6e7781">5.5 m ground floor &hellip; 3.8 m penthouse</span></div>
+              <div class="wf-msg">fill zones 88 &rarr; 84.2 m<br><span style="color:#6e7781">the surveyed penthouse stays 88 m</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="2" data-dur="11000">
+          <div class="wf-text">
+            <h3>Plan, program, verify</h3>
+            <p>The agent plans, then writes <code>building.py</code> with the hierarchical SDK, and in every round
+              verifies the result and updates the code.</p>
+          </div>
+          <div class="wf-media wf-row" style="align-items:stretch; gap:12px">
+            <div class="wf-col" style="flex:0 0 300px; gap:8px">
+              <div class="wf-plan wf-in" style="--d:.15s">
+                <div class="wf-cap" style="text-align:left; text-indent:0; padding:0">text plan (first version, abridged)</div>
+                <div><b>L3</b>eighteen sash columns on each long face, eight on the south; crown bays</div>
+                <div><b>L4</b>add_sash_row: carved double-hung openings with two sliding leaves</div>
+                <div><b>L5</b>shape_arch: arch section with voussoir joints and keystone</div>
+                <div><b>art</b>double-hung sashes slide on real prismatic joints</div>
+              </div>
+<pre class="wf-code wf-in" style="--d:.8s"><span class="c"># L5: a parameterised shape</span>
+<span class="k">def</span> <span class="f">shape_kiosk_frame</span>(slot, *, depth, post,
+                      bays, transoms): ...
+
+<span class="c"># L4: an element family with a real joint</span>
+<span class="k">def</span> <span class="f">add_kiosk</span>(b, face, *, z, width, height,
+              frame_shape, door_shape, ...):
+    slot = face_slot(face, z=z, width=width, ...)
+    attach(b, name + <span class="s">'_shopfront_frame'</span>,
+           [place_into(slot, frame_shape(slot))])
+    b.joints.append(Joint(name + <span class="s">'_door_open'</span>,
+                          JointType.REVOLUTE, ...))
+
+<span class="c"># L3: the facade system places it at the prow</span>
+add_kiosk(b, tip, **p.kiosk, name=<span class="s">'north_kiosk'</span>)</pre>
+            </div>
+            <div class="wf-col" style="flex:1; min-width:0; gap:4px">
+              <div class="wf-tl wf-in" style="--d:.4s">
+                <span style="--d:1.0s; --len:2.2s">round 1</span><span style="--d:3.2s; --len:2.2s">round 2</span>
+                <span style="--d:5.4s; --len:2.2s">round 3</span><span class="is-last" style="--d:7.6s">final</span>
+              </div>
+              <div class="wf-seq" style="flex:1">
+                <div class="wf-st" style="--d:1.0s; --len:2.2s; display:flex; flex-direction:column; justify-content:center; gap:10px">
+                  <div class="wf-msg is-err"><b>compile failure</b><br>TypeError: Storey.perimeter_frames() got an unexpected keyword argument 'z'<br>building.py, line 701</div>
+                  <div class="wf-cap">the agent fixes the call and recompiles</div>
+                </div>
+                <div class="wf-st" style="--d:3.2s; --len:2.2s; display:flex; flex-direction:column; gap:8px; align-items:center">
+                  <img src="./static/images/workflow/defect_kiosk.jpg" style="height:250px; border-radius:6px" alt="Floating kiosk door">
+                  <div class="wf-msg is-err" style="width:100%"><b>geometry check: floating part</b> (red)<br>'north_kiosk_door' is 6.9 m clear of the plan; ask the geometry where the wall is (storey.faces_for_side)</div>
+                </div>
+                <div class="wf-st" style="--d:5.4s; --len:2.2s; display:flex; flex-direction:column; gap:6px; align-items:center">
+                  <div class="wf-row" style="gap:6px">
+                    <figure class="wf-fig"><img src="./static/images/workflow/svis_render.jpg" style="height:220px" alt="Render"><figcaption>render</figcaption></figure>
+                    <figure class="wf-fig wf-photo"><img src="./static/images/workflow/svis_photo.jpg" style="height:220px" alt="Reference photo"><figcaption>reference, same pose</figcaption></figure>
+                  </div>
+                  <div class="wf-msg is-ok" style="width:100%"><b>geometry: OK</b>: 21 storeys, 2,451 parts, 8 checks passed</div>
+                  <div class="wf-msg is-warn" style="width:100%"><b>visual check</b>: the wall colour was left at the palette default; the photos show a specific facade colour</div>
+                </div>
+                <div class="wf-st is-last" style="--d:7.6s; display:flex; gap:10px; align-items:center">
+                  <img src="./static/images/workflow/snap_010.jpg" style="height:320px" alt="Final stage-1 build">
+                  <div class="wf-msg is-ok" style="flex:1; min-width:0; white-space:normal"><b>clean</b><br>21 storeys, 2,484 parts, 1,945 moving joints; 8 checks passed, 4 declared facts verified; every planned step built</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="3" data-dur="8500">
+          <div class="wf-text">
+            <h3>Facade, elements, shapes</h3>
+            <p>On top of the specification the agent authors three more levels: <b>L3</b> the facade system (the layout and rhythm of
+              elements, with carved openings), <b>L4</b> elements (self-contained structures such as arcades, cornices or a kiosk)
+              and <b>L5</b> shapes (the solid forms of parts).</p>
+          </div>
+          <div class="wf-media wf-row" style="align-items:center; gap:10px">
+            <figure class="wf-fig wf-in" style="--d:.15s"><img src="./static/images/workflow/L3.jpg" style="height:360px" alt="L3"><figcaption><b>L3</b> facade system</figcaption></figure>
+            <span class="wf-arrow wf-in" style="--d:.6s">&rarr;</span>
+            <figure class="wf-fig wf-in" style="--d:.8s"><img src="./static/images/workflow/L4.jpg" style="height:360px" alt="L4"><figcaption><b>L4</b> 15 element families</figcaption></figure>
+            <div class="wf-col wf-in" style="--d:1.2s; gap:3px; font-size:11px; color:#444; max-width:120px">
+              <div><span class="wf-dot" style="background:#386fe9"></span>windows</div>
+              <div><span class="wf-dot" style="background:#e06bb8"></span>surrounds</div>
+              <div><span class="wf-dot" style="background:#ccc7bd"></span>courses</div>
+              <div><span class="wf-dot" style="background:#4db86b"></span>trim</div>
+              <div><span class="wf-dot" style="background:#9466e0"></span>bays, reliefs</div>
+              <div><span class="wf-dot" style="background:#f5c729"></span>crown colonnade</div>
+              <div><span class="wf-dot" style="background:#db3d3d"></span>portal, kiosk</div>
+              <div><span class="wf-dot" style="background:#29b8c7"></span>roof</div>
+            </div>
+            <span class="wf-arrow wf-in" style="--d:1.5s">&rarr;</span>
+            <div class="wf-col wf-in" style="--d:1.7s; gap:6px; align-items:center">
+              <div class="wf-row" style="gap:6px; align-items:center">
+                <figure class="wf-fig"><img src="./static/images/workflow/L5_arch.jpg" style="width:92px" alt=""><figcaption>segmented arch</figcaption></figure>
+                <figure class="wf-fig"><img src="./static/images/workflow/L5_oculus.jpg" style="width:92px" alt=""><figcaption>oculus cartouche</figcaption></figure>
+              </div>
+              <div class="wf-row" style="gap:10px; align-items:flex-end">
+                <figure class="wf-fig"><img src="./static/images/workflow/L5_column.jpg" style="height:120px" alt=""><figcaption>banded column</figcaption></figure>
+                <figure class="wf-fig"><img src="./static/images/workflow/L5_cartouche.jpg" style="height:120px" alt=""><figcaption>foliate panel</figcaption></figure>
+              </div>
+              <div class="wf-cap"><b>L5</b> 26 shape functions</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="4" data-dur="9500">
+          <div class="wf-text">
+            <h3>Optional visual refinement</h3>
+            <p>A VLM critic compares wide and close-up renders with the photos and lists local defects, each with a reference crop.</p>
+            <p>A coding agent repairs each defect as a new modular function. A fresh, stateless VLM judge re-checks every defect after each round.</p>
+            <div class="wf-chips wf-in" style="--d:2.6s; justify-content:flex-start; margin-top:6px">
+              <span class="wf-chip">critic</span><span class="wf-chip">&rarr; defects</span><span class="wf-chip">&rarr; repair as a function</span><span class="wf-chip">&rarr; judge</span>
+            </div>
+          </div>
+          <div class="wf-media wf-col" style="justify-content:center">
+            <div class="wf-defects wf-defects-2">
+              <div class="wf-defect wf-in" style="--d:.15s">
+                <div class="wf-pair">
+                  <figure class="wf-fig"><img src="./static/images/workflow/ref_arcade_photo.jpg" alt="Reference crop"><figcaption>reference crop</figcaption></figure>
+                  <figure class="wf-fig"><span class="wf-swap" style="--d2:1.6s; --t:4.5s"><img src="./static/images/workflow/ref_arcade_before.jpg" alt="Before"><img class="wf-b" src="./static/images/workflow/ref_arcade_after.jpg" alt="After"></span>
+                    <div class="wf-swap-lbl" style="--d2:1.6s; --t:4.5s; width:100%"><span class="wf-a">before</span><span class="wf-b">after</span></div></figure>
+                </div>
+                <p>Crown bays read as sheets of glass; the photo shows paired sash lights in recessed arches.</p>
+                <div class="wf-verdicts"><span class="wf-chip is-orange">round 1: improved</span><span class="wf-chip is-green">round 2: solved</span></div>
+              </div>
+              <div class="wf-defect wf-in" style="--d:.6s">
+                <div class="wf-pair">
+                  <figure class="wf-fig"><img src="./static/images/workflow/ref_prow_photo.jpg" alt="Reference crop"><figcaption>reference crop</figcaption></figure>
+                  <figure class="wf-fig"><span class="wf-swap" style="--d2:2.4s; --t:4.5s"><img src="./static/images/workflow/ref_prow_before.jpg" alt="Before"><img class="wf-b" src="./static/images/workflow/ref_prow_after.jpg" alt="After"></span>
+                    <div class="wf-swap-lbl" style="--d2:2.4s; --t:4.5s; width:100%"><span class="wf-a">before</span><span class="wf-b">after</span></div></figure>
+                </div>
+                <p>A plain wall at the prow's crown; the photo shows projecting banded columns.</p>
+                <div class="wf-verdicts"><span class="wf-chip is-green">round 1: solved</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="5" data-dur="8000">
+          <div class="wf-text">
+            <h3>Articulated digital twin</h3>
+            <p>The result is a simulation-ready building: semantic mesh parts connected by kinematic joints,
+              exported as URDF and meshes, with carved openings and interior floors.</p>
+            <p>Moving parts are shown in orange.</p>
+            <div class="wf-chips wf-in" style="--d:1.2s; justify-content:flex-start">
+              <span class="wf-chip is-blue">2,457 parts</span><span class="wf-chip is-orange">1,939 prismatic (sashes)</span>
+              <span class="wf-chip is-orange">6 revolute (doors)</span><span class="wf-chip">21 storeys</span><span class="wf-chip">URDF + meshes</span>
+            </div>
+          </div>
+          <div class="wf-media wf-row" style="align-items:center; gap:18px">
+            <figure class="wf-fig wf-in" style="--d:.15s"><span class="wf-swap" style="--d2:1.0s; --t:4s"><img src="./static/images/workflow/final_closed.jpg" style="height:400px" alt="Closed"><img class="wf-b" src="./static/images/workflow/final_open.jpg" alt="Open"></span>
+              <div class="wf-swap-lbl" style="--d2:1.0s; --t:4s; width:180px"><span class="wf-a">joints closed</span><span class="wf-b">joints open</span></div></figure>
+            <figure class="wf-fig wf-in" style="--d:.6s"><span class="wf-swap" style="--d2:1.0s; --t:4s"><img src="./static/images/workflow/final_portal_closed.jpg" style="height:300px" alt="Portal closed"><img class="wf-b" src="./static/images/workflow/final_portal_open.jpg" alt="Portal open"></span>
+              <div class="wf-swap-lbl" style="--d2:1.0s; --t:4s; width:300px"><span class="wf-a">the portal and its doors</span><span class="wf-b">leaves swing open, sashes slide</span></div></figure>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="6" data-dur="11000">
+          <div class="wf-text">
+            <h3>Harness evolving</h3>
+            <p><b>Strong</b> runs are detailed but expensive; <b>base</b> runs are cheap. On a few buildings both run, and
+              every function the strong programs wrote is pooled.</p>
+            <p>The evolving agent merges recurring structures across buildings into tested skills with photo-observable
+              parameters.</p>
+          </div>
+          <div class="wf-media wf-col" style="gap:8px">
+            <div class="wf-row" style="align-items:center; gap:10px">
+              <figure class="wf-fig wf-in" style="--d:.15s"><img src="./static/images/workflow/pool.jpg" style="width:330px" alt="Pool of strong runs"><figcaption>strong / base pairs</figcaption></figure>
+              <span class="wf-arrow wf-in" style="--d:.6s">&rarr;</span>
+              <figure class="wf-fig wf-in" style="--d:.8s"><img src="./static/images/workflow/pair_strong.jpg" style="height:150px" alt="Strong run"><figcaption>strong</figcaption></figure>
+              <figure class="wf-fig wf-in" style="--d:1.0s"><img src="./static/images/workflow/pair_base.jpg" style="height:150px" alt="Base run"><figcaption>base</figcaption></figure>
+            </div>
+            <div class="wf-row" style="gap:10px; align-items:center">
+              <div class="wf-col wf-in" style="--d:1.6s; flex:0 0 auto; gap:5px; align-items:flex-start">
+                <span class="wf-cap" style="margin:0; text-align:left">This building:</span>
+                <span class="wf-chip is-blue">17 add_*</span><span class="wf-chip is-blue">30 shape_*</span><span class="wf-chip">12 other</span>
+              </div>
+              <span class="wf-arrow wf-in" style="--d:2.0s">&rarr;</span>
+              <div class="wf-row wf-skills" style="flex:1; justify-content:space-between; align-items:flex-end; gap:6px">
+                <figure class="wf-fig wf-in" style="--d:2.4s"><img src="./static/images/workflow/skill_arcade.jpg" style="height:165px" alt=""><figcaption>crown arcade</figcaption></figure>
+                <figure class="wf-fig wf-in" style="--d:2.7s"><img src="./static/images/workflow/skill_portal.jpg" style="height:165px" alt=""><figcaption>entrance surround</figcaption></figure>
+                <figure class="wf-fig wf-in" style="--d:3.0s"><img src="./static/images/workflow/skill_colonnade.jpg" style="height:165px" alt=""><figcaption>prow colonnade</figcaption></figure>
+                <figure class="wf-fig wf-in" style="--d:3.3s"><img src="./static/images/workflow/skill_parapet.jpg" style="height:165px" alt=""><figcaption>roof parapet</figcaption></figure>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-panel" data-step="7" data-dur="7000">
+          <div class="wf-text">
+            <h3>City-scale deployment</h3>
+            <p>The evolved skills are appended to the base harness. The cheap base agent then searches, previews and commits to skills while
+              it plans each of a district's thousands of buildings.</p>
+            <p>Roads and street objects are added as two more layers, also built from code.</p>
+            <div class="wf-chips wf-in" style="--d:1.0s; justify-content:flex-start">
+              <span class="wf-chip">base agent</span><span class="wf-chip">+ evolved skills</span><span class="wf-chip">+ roads</span><span class="wf-chip">+ street objects</span>
+            </div>
+          </div>
+          <div class="wf-media wf-cities">
+            <figure class="wf-fig wf-in" style="--d:.15s"><img src="./static/images/workflow/hero_nyc.jpg" alt="New York, Midtown Manhattan"><figcaption>New York</figcaption></figure>
+            <figure class="wf-fig wf-in" style="--d:.5s"><img src="./static/images/workflow/hero_paris.jpg" alt="Paris"><figcaption>Paris</figcaption></figure>
+            <figure class="wf-fig wf-in" style="--d:.85s"><img src="./static/images/workflow/hero_chicago.jpg" alt="Chicago"><figcaption>Chicago</figcaption></figure>
+            <figure class="wf-fig wf-in" style="--d:1.2s"><img src="./static/images/workflow/hero_sf.jpg" alt="San Francisco"><figcaption>San Francisco</figcaption></figure>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="wf-ctl">
+        <button class="wf-prev" aria-label="Previous step">&lsaquo;</button>
+        <button class="wf-play" aria-pressed="false">&#x275A;&#x275A; pause</button>
+        <button class="wf-next" aria-label="Next step">&rsaquo;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section" id="hierarchy">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">A six-level building hierarchy</h2>
+    <div class="content has-text-justified">
+      <p>Every building is decomposed into six levels. The grounded specification fixes the first three (site, massing,
+        storeys) before any code is written; the agent then programs the facade system, the elements and their shapes with
+        the hierarchical SDK. Click a level to jump to it.</p>
+    </div>
+    <div class="hier" id="hier-root">
+      <div class="hier-bld is-active" data-bld="w46st"><p class="hier-intro" style="font-size:14px;color:#5c6470;margin-bottom:8px">An 11-storey through-block hotel in Midtown, the most complex strong build of the evaluation set (the supplementary hierarchy figure). The camera swings across its 46th Street front; its sides are party walls.</p><div class="hier-levels" role="tablist"><button class="hier-lvl" data-lvl="L0" data-tag="L0 Site" role="tab"><b>L0</b><span>Site</span><i></i></button><button class="hier-lvl" data-lvl="L1" data-tag="L1 Massing" role="tab"><b>L1</b><span>Massing</span><i></i></button><button class="hier-lvl" data-lvl="L2" data-tag="L2 Storeys" role="tab"><b>L2</b><span>Storeys</span><i></i></button><button class="hier-lvl" data-lvl="L3" data-tag="L3 Facade system" role="tab"><b>L3</b><span>Facade system</span><i></i></button><button class="hier-lvl" data-lvl="L4" data-tag="L4 Elements" role="tab"><b>L4</b><span>Elements</span><i></i></button><button class="hier-lvl" data-lvl="L5" data-tag="L5 Shapes" role="tab"><b>L5</b><span>Shapes</span><i></i></button><button class="hier-lvl" data-lvl="art" data-tag="asset Articulated" role="tab"><b>&#9881;</b><span>Articulated</span><i></i></button></div><div class="hier-main"><div class="hier-stage"><video class="hier-vid" data-lvl="L0" muted playsinline preload="auto" poster="./static/images/hierarchy/w46st_L0_poster.jpg" src="./static/videos/hierarchy/w46st_L0.mp4"></video><video class="hier-vid" data-lvl="L1" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_L1.mp4"></video><video class="hier-vid" data-lvl="L2" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_L2.mp4"></video><video class="hier-vid" data-lvl="L3" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_L3.mp4"></video><video class="hier-vid" data-lvl="L4" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_L4.mp4"></video><video class="hier-vid" data-lvl="L5" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_L5.mp4"></video><video class="hier-vid" data-lvl="art" muted playsinline preload="auto" src="./static/videos/hierarchy/w46st_art.mp4"></video><span class="hier-tag"></span></div><div class="hier-info"><div class="hier-card" data-lvl="L0"><span class="hier-who is-spec">specification z</span><h3>L0 Site</h3><p>The metric footprint polygon from the map and the building's local frame: an 808 m&sup2; lot running through the block from West 46th to West 47th Street.</p></div><div class="hier-card" data-lvl="L1"><span class="hier-who is-spec">specification z</span><h3>L1 Massing</h3><p>Three stacked zones with explicit base and roof heights: the whole lot to 39.1 m, a 471 m&sup2; setback to 42.7 m and a 72 m&sup2; bulkhead to 46.0 m. The map's draft had a single 46 m zone.</p></div><div class="hier-card" data-lvl="L2"><span class="hier-who is-spec">specification z</span><h3>L2 Storeys</h3><p>11 storeys in three bands (3 base, 5 shaft, 3 crown), from a 5.0 m ground floor to 3.5 m crown storeys, raised as hollow storey shells with floor slabs.</p></div><div class="hier-card" data-lvl="L3"><span class="hier-who is-code">authored in building.py</span><h3>L3 Facade system</h3><p>The facade system: walls with their carved openings, slabs and structure. 158 parts.</p><div class=hier-stats><span>158 parts</span></div></div><div class="hier-card" data-lvl="L4"><span class="hier-who is-code">authored in building.py</span><h3>L4 Elements</h3><p>13 element families, each an <code>add_*</code> function the agent wrote (1,323 parts). Colours group related families:</p><div class="hier-legend"><div title="add_window_row"><span class="hier-sw" style="background:#3880eb"></span>windows (sashes) <code>add_window_row</code></div><div title="add_cartouche_segmental_heads, add_window_heads, add_window_row"><span class="hier-sw" style="background:#e06bb8"></span>surrounds and heads <code>add_cartouche_segmental_heads&hellip;</code></div><div title="add_faceted_sash_spandrel_detail, add_projecting_bays"><span class="hier-sw" style="background:#9466e0"></span>projecting bays <code>add_faceted_sash_spandrel_detail&hellip;</code></div><div title="add_quoined_jambs"><span class="hier-sw" style="background:#f08f38"></span>quoined jambs <code>add_quoined_jambs</code></div><div title="add_balustrade"><span class="hier-sw" style="background:#4cb86b"></span>balustrades <code>add_balustrade</code></div><div title="add_cornice"><span class="hier-sw" style="background:#f5c729"></span>cornices <code>add_cornice</code></div><div title="add_base_facing, add_canopy, add_signage"><span class="hier-sw" style="background:#db3d3d"></span>base facing, canopy, signage <code>add_base_facing&hellip;</code></div><div title="add_flags, add_roofscape"><span class="hier-sw" style="background:#29b8c7"></span>roofscape, flags <code>add_flags&hellip;</code></div></div><div class=hier-stats><span>13 families</span><span>1,323 parts</span></div></div><div class="hier-card" data-lvl="L5"><span class="hier-who is-code">authored in building.py</span><h3>L5 Shapes</h3><p>28 <code>shape_*</code> functions build the solid form of single parts. The most specific shape of each part is coloured; generic helpers stay in clay:</p><div class="hier-legend"><div><span class="hier-sw" style="background:#3880eb"></span><code>shape_moulding</code> <span style="color:#8a919c">&times;174</span></div><div><span class="hier-sw" style="background:#e06bb8"></span><code>shape_surround</code> <span style="color:#8a919c">&times;148</span></div><div><span class="hier-sw" style="background:#4cb86b"></span><code>shape_baluster</code> <span style="color:#8a919c">&times;140</span></div><div><span class="hier-sw" style="background:#f59e29"></span><code>shape_inset_spandrel</code> <span style="color:#8a919c">&times;45</span></div><div><span class="hier-sw" style="background:#9466e0"></span><code>shape_fluted_scroll_console</code> <span style="color:#8a919c">&times;36</span></div><div><span class="hier-sw" style="background:#db3d3d"></span><code>shape_pointed_relief</code> <span style="color:#8a919c">&times;33</span></div><div><span class="hier-sw" style="background:#29b8c7"></span><code>shape_bay_shell</code> <span style="color:#8a919c">&times;30</span></div><div><span class="hier-sw" style="background:#f5d133"></span><code>shape_low_scroll_relief</code> <span style="color:#8a919c">&times;15</span></div><div><span class="hier-sw" style="background:#734c33"></span><code>shape_flag_panel</code> <span style="color:#8a919c">&times;15</span></div><div><span class="hier-sw" style="background:#99d94c"></span><code>shape_segmental_head</code> <span style="color:#8a919c">&times;9</span></div></div><div class="hier-shapes"><figure><img src="./static/images/hierarchy/w46st_L5_fluted_scroll_console.jpg" alt="fluted_scroll_console" loading="lazy"><figcaption>fluted scroll console</figcaption></figure><figure><img src="./static/images/hierarchy/w46st_L5_oval_cartouche.jpg" alt="oval_cartouche" loading="lazy"><figcaption>oval cartouche</figcaption></figure><figure><img src="./static/images/hierarchy/w46st_L5_baluster.jpg" alt="baluster" loading="lazy"><figcaption>baluster</figcaption></figure><figure><img src="./static/images/hierarchy/w46st_L5_segmental_head.jpg" alt="segmental_head" loading="lazy"><figcaption>segmental head</figcaption></figure><figure><img src="./static/images/hierarchy/w46st_L5_low_scroll_relief.jpg" alt="low_scroll_relief" loading="lazy"><figcaption>low scroll relief</figcaption></figure><figure><img src="./static/images/hierarchy/w46st_L5_shield.jpg" alt="shield" loading="lazy"><figcaption>shield</figcaption></figure></div><p class="hier-cap">a few shapes alone, at the slot they got in the build</p><div class=hier-stats><span>28 shape functions</span></div></div><div class="hier-card" data-lvl="art"><span class="hier-who is-out">exported asset (URDF + meshes)</span><h3>Articulated asset</h3><p>The exported articulated asset: 1,481 parts; 401 prismatic joints (sashes) and 5 revolute joints (doors) open and close. Moving parts are in orange.</p><div class=hier-stats><span>1,481 parts</span><span>401 prismatic</span><span>5 revolute</span></div></div><div class="hier-ctl"><button class="hier-hold">&#x275A;&#x275A; hold this level</button></div></div></div></div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section" id="skl-section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Harness evolving</h2>
+    <div class="content has-text-justified">
+      <p>
+        The evolving agent reads the programs that strong runs wrote for many buildings. Where several buildings built
+        the same structure in their own way, it merges those versions into one parameterised library skill whose
+        parameters are the things a photograph shows (where it sits, how wide, how many, which form), checks that the
+        skill rebuilds each version, and hands it to the base harness for the whole city. Left (blue): versions from
+        different strong-run buildings. Right (orange): the merged skill, called with a few different arguments.
+      </p>
+    </div>
+    <div class="skl-grid" id="skl-tabs">
+        <button class="skl-tile is-active" data-skl="0" type="button"><img src="./static/images/skills/add_fire_escape_tile.jpg" alt=""><span>Fire escape</span></button>
+        <button class="skl-tile" data-skl="1" type="button"><img src="./static/images/skills/add_roof_water_tank_tile.jpg" alt=""><span>Rooftop water tank</span></button>
+        <button class="skl-tile" data-skl="2" type="button"><img src="./static/images/skills/add_stoop_tile.jpg" alt=""><span>Entrance stoop</span></button>
+        <button class="skl-tile" data-skl="3" type="button"><img src="./static/images/skills/add_bracketed_cornice_tile.jpg" alt=""><span>Bracketed cornice</span></button>
+        <button class="skl-tile" data-skl="4" type="button"><img src="./static/images/skills/add_shop_awning_tile.jpg" alt=""><span>Shop awning</span></button>
+        <button class="skl-tile" data-skl="5" type="button"><img src="./static/images/skills/add_carriage_portal_tile.jpg" alt=""><span>Carriage portal</span></button>
+        <button class="skl-tile" data-skl="6" type="button"><img src="./static/images/skills/add_balcony_tile.jpg" alt=""><span>Stone balcony</span></button>
+        <button class="skl-tile" data-skl="7" type="button"><img src="./static/images/skills/add_cupola_tile.jpg" alt=""><span>Cupola</span></button>
+        <button class="skl-tile" data-skl="8" type="button"><img src="./static/images/skills/add_shop_canopy_tile.jpg" alt=""><span>Entrance canopy</span></button>
+        <button class="skl-tile" data-skl="9" type="button"><img src="./static/images/skills/add_roof_hvac_units_tile.jpg" alt=""><span>Rooftop HVAC units</span></button>
+    </div>
+    <div id="skl-panels">
+      <div class="skl-panel is-active" data-skl="0">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_fire_escape_cand.jpg" data-src="./static/videos/skills/add_fire_escape_cand.mp4"></video>
+            <p class="skl-note">4 of the 7 NYC strong-run buildings whose versions (27 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_fire_escape_merged.jpg" data-src="./static/videos/skills/add_fire_escape_merged.mp4"></video>
+            <p class="skl-note">Iron fire escape on a facade: grated landings at every upper storey, picket rails, stairs between landings, drop ladder.</p>
+            <pre class="skl-sig">add_fire_escape(building, storeys, side, u, width, depth, offset, drop, sill, ladder, ladder_z, ladder_height, ladder_offset)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_fire_escape(b)
+add_fire_escape(b, u=0.32, width=3.2, ladder=&quot;both&quot;)
+add_fire_escape(b, u=0.55, width=6.2, depth=1.4, ladder=&quot;roof&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="1">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_roof_water_tank_cand.jpg" data-src="./static/videos/skills/add_roof_water_tank_cand.mp4"></video>
+            <p class="skl-note">4 of the 10 NYC strong-run buildings whose versions (15 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_roof_water_tank_merged.jpg" data-src="./static/videos/skills/add_roof_water_tank_merged.mp4"></video>
+            <p class="skl-note">Rooftop water tank: staved timber vessel bound by steel hoops, conical cap, on a braced steel stand with a ladder.</p>
+            <pre class="skl-sig">add_roof_water_tank(building, side, u, v, radius, height, stand_height, cap, cap_rise, form, staves, hoops, legs, ladder, facing)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_roof_water_tank(b)
+add_roof_water_tank(b, form=&quot;steel&quot;, cap=&quot;dome&quot;, radius=2.0, stand_height=0.6)
+add_roof_water_tank(b, cap=&quot;flat&quot;, radius=1.2, height=3.6, staves=18)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="2">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_stoop_cand.jpg" data-src="./static/videos/skills/add_stoop_cand.mp4"></video>
+            <p class="skl-note">4 of the 9 NYC strong-run buildings whose versions (18 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_stoop_merged.jpg" data-src="./static/videos/skills/add_stoop_merged.mp4"></video>
+            <p class="skl-note">Entrance stoop: straight stone stair with a top landing up to a raised front door, iron railings with capped newels or masonry cheek walls.</p>
+            <pre class="skl-sig">add_stoop(building, side, u, door, threshold, width, landing, risers, tread, rails, rail_height, stone, iron, door_width, door_height, form)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_stoop(b)
+add_stoop(b, threshold=2.0, rails=&quot;cheek&quot;, width=2.2)
+add_stoop(b, threshold=0.6, form=&quot;ramp&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="3">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_bracketed_cornice_cand.jpg" data-src="./static/videos/skills/add_bracketed_cornice_cand.mp4"></video>
+            <p class="skl-note">4 of the 12 NYC strong-run buildings whose versions (27 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_bracketed_cornice_merged.jpg" data-src="./static/videos/skills/add_bracketed_cornice_merged.mp4"></video>
+            <p class="skl-note">Bracketed cornice: deep moulded crown on scrolled consoles over a frieze band, optional panels, rosettes and dentils.</p>
+            <pre class="skl-sig">add_bracketed_cornice(building, sides, side, storey, z, height, projection, brackets, count, spacing, paired, frieze, dentils)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_bracketed_cornice(b, side=&quot;front&quot;)
+add_bracketed_cornice(b, side=&quot;front&quot;, brackets=&quot;modillion&quot;, dentils=True)
+add_bracketed_cornice(b, side=&quot;front&quot;, brackets=&quot;block&quot;, paired=True, frieze=&quot;medallions&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="4">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_shop_awning_cand.jpg" data-src="./static/videos/skills/add_shop_awning_cand.mp4"></video>
+            <p class="skl-note">4 of the 9 NYC strong-run buildings whose versions (18 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_shop_awning_merged.jpg" data-src="./static/videos/skills/add_shop_awning_merged.mp4"></video>
+            <p class="skl-note">Fabric shop awning: a canvas hood, sloped, curved, vaulted or domed, with a hanging valance, over a shop window or door.</p>
+            <pre class="skl-sig">add_shop_awning(building, side, storey, u, width, z, projection, fall, valance, form, stripes, over, supports, scallop, material2)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_shop_awning(b)
+add_shop_awning(b, form=&quot;hood&quot;, stripes=7, scallop=True)
+add_shop_awning(b, form=&quot;vault&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="5">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_carriage_portal_cand.jpg" data-src="./static/videos/skills/add_carriage_portal_cand.mp4"></video>
+            <p class="skl-note">4 of the 16 Paris strong-run buildings whose versions (42 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_carriage_portal_merged.jpg" data-src="./static/videos/skills/add_carriage_portal_merged.mp4"></video>
+            <p class="skl-note">Arched carriage entrance (porte-cochère): a tall round- or segmental-arched doorway cut in the street storey, with a stone archivolt, impost blocks, keystone and banded jambs, and a pair of panelled timber leaves on real hinges filling the arch.</p>
+            <pre class="skl-sig">add_carriage_portal(building, side, u, width, height, arch, rise, storey, face, leaves, surround, keystone, panels)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_carriage_portal(b)
+add_carriage_portal(b, arch=&quot;round&quot;, width=3.6, height=5.2)
+add_carriage_portal(b, arch=&quot;flat&quot;, width=3.0, panels=2)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="6">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_balcony_cand.jpg" data-src="./static/videos/skills/add_balcony_cand.mp4"></video>
+            <p class="skl-note">4 of the 12 Paris strong-run buildings whose versions (27 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_balcony_merged.jpg" data-src="./static/videos/skills/add_balcony_merged.mp4"></video>
+            <p class="skl-note">Stone balcony on carved consoles: a slab with a moulded nosing projecting from the wall at a floor line, scroll brackets beneath, and a wrought-iron railing (or a stone balustrade) along its edge with returns to the wall.</p>
+            <pre class="skl-sig">add_balcony(building, side, storey, span, depth, thickness, railing, rail_height, bracket_spacing, faces)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_balcony(b)
+add_balcony(b, railing=&quot;balustrade&quot;, depth=0.9)
+add_balcony(b, span=&quot;bays&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="7">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_cupola_cand.jpg" data-src="./static/videos/skills/add_cupola_cand.mp4"></video>
+            <p class="skl-note">4 of the 8 Paris strong-run buildings whose versions (21 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_cupola_merged.jpg" data-src="./static/videos/skills/add_cupola_merged.mp4"></video>
+            <p class="skl-note">Dome or open lantern (cupola) on a drum: a cylindrical drum ringed by arched openings separated by piers, a moulded cornice, a hemispherical or bulbous dome with ribs, and a small open lantern with a finial on top.</p>
+            <pre class="skl-sig">add_cupola(building, z, radius, center, side, drum_height, openings_count, dome, lantern)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_cupola(b)
+add_cupola(b, dome=&quot;tall&quot;, openings_count=12)
+add_cupola(b, lantern=False, radius=2.6, drum_height=2.4)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="8">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_shop_canopy_cand.jpg" data-src="./static/videos/skills/add_shop_canopy_cand.mp4"></video>
+            <p class="skl-note">4 of the 14 NYC strong-run buildings whose versions (34 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_shop_canopy_merged.jpg" data-src="./static/videos/skills/add_shop_canopy_merged.mp4"></video>
+            <p class="skl-note">Projecting canopy / marquee over a shopfront or entrance: deck with edge fascia on tie rods or brackets.</p>
+            <pre class="skl-sig">add_shop_canopy(building, side, storey, u, width, depth, z, form, fascia, supports, over, text, lamps, crest)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_shop_canopy(b)
+add_shop_canopy(b, form=&quot;glass&quot;)
+add_shop_canopy(b, form=&quot;marquee&quot;, text=&quot;THEATRE&quot;)</pre>
+          </div>
+        </div>
+      </div>
+      <div class="skl-panel" data-skl="9">
+        <div class="columns is-variable is-5">
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-blue"></span>Written by the strong runs</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_roof_hvac_units_cand.jpg" data-src="./static/videos/skills/add_roof_hvac_units_cand.mp4"></video>
+            <p class="skl-note">4 of the 22 NYC strong-run buildings whose versions (33 functions in all)
+              the evolving agent folded into this skill, each cut out of its building.</p>
+          </div>
+          <div class="column is-6">
+            <p class="skl-head"><span class="skl-dot skl-orange"></span>Merged library skill</p>
+            <video class="skl-video" muted loop playsinline preload="none" poster="./static/images/skills/add_roof_hvac_units_merged.jpg" data-src="./static/videos/skills/add_roof_hvac_units_merged.mp4"></video>
+            <p class="skl-note">Packaged rooftop HVAC units: louvred cabinet or air handler on feet or a curb, capped lid, optional fan cells with guards on top.</p>
+            <pre class="skl-sig">add_roof_hvac_units(building, side, u, v, count, pitch, width, depth, height, form, fans, louvres, feet, fan_radius, facing)</pre>
+            <p class="skl-note">Shown: the skill called on a plain host with the calls</p>
+            <pre class="skl-calls">add_roof_hvac_units(b)
+add_roof_hvac_units(b, form=&quot;air_handler&quot;)
+add_roof_hvac_units(b, form=&quot;fan_unit&quot;, count=3)</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<section class="section" id="obj-section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Street objects</h2>
+    <div class="content has-text-justified">
+      <p>
+        Street furniture is built the same way as the buildings. For each category of object in the city's census, an
+        agent writes one parametric generator program; every object placed in the city is a sample of that program's
+        parameters (e.g. size, form, colours). Each of the 20 tiles below plays one category's
+        six different sampled instances (120 in all), one full turn each.
+      </p>
+    </div>
+    <div class="obj-grid" id="obj-grid">
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/fire_hydrants.jpg" data-src="./static/videos/objects/fire_hydrants.mp4"></video>
+          <figcaption>Fire hydrant</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/street_lamps.jpg" data-src="./static/videos/objects/street_lamps.mp4"></video>
+          <figcaption>Street lamp</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/traffic_signals.jpg" data-src="./static/videos/objects/traffic_signals.mp4"></video>
+          <figcaption>Traffic signal</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/traffic_signs.jpg" data-src="./static/videos/objects/traffic_signs.mp4"></video>
+          <figcaption>Traffic sign</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/bus_stops.jpg" data-src="./static/videos/objects/bus_stops.mp4"></video>
+          <figcaption>Bus stop</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/benches.jpg" data-src="./static/videos/objects/benches.mp4"></video>
+          <figcaption>Bench</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/waste_bins.jpg" data-src="./static/videos/objects/waste_bins.mp4"></video>
+          <figcaption>Waste bin</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/post_boxes.jpg" data-src="./static/videos/objects/post_boxes.mp4"></video>
+          <figcaption>Mailbox</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/public_telephones.jpg" data-src="./static/videos/objects/public_telephones.mp4"></video>
+          <figcaption>Phone / Wi-Fi kiosk</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/information_kiosks.jpg" data-src="./static/videos/objects/information_kiosks.mp4"></video>
+          <figcaption>Information kiosk</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/advertising_structures.jpg" data-src="./static/videos/objects/advertising_structures.mp4"></video>
+          <figcaption>Advertising column / board</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/vending_machines.jpg" data-src="./static/videos/objects/vending_machines.mp4"></video>
+          <figcaption>Newspaper / vending box</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/atms.jpg" data-src="./static/videos/objects/atms.mp4"></video>
+          <figcaption>ATM</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/charging_stations.jpg" data-src="./static/videos/objects/charging_stations.mp4"></video>
+          <figcaption>EV charger</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/drinking_water_fountains.jpg" data-src="./static/videos/objects/drinking_water_fountains.mp4"></video>
+          <figcaption>Drinking fountain</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/fountains.jpg" data-src="./static/videos/objects/fountains.mp4"></video>
+          <figcaption>Fountain</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/public_clocks.jpg" data-src="./static/videos/objects/public_clocks.mp4"></video>
+          <figcaption>Street clock</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/artworks_memorials.jpg" data-src="./static/videos/objects/artworks_memorials.mp4"></video>
+          <figcaption>Statue / memorial</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/outdoor_seating.jpg" data-src="./static/videos/objects/outdoor_seating.mp4"></video>
+          <figcaption>Outdoor seating</figcaption>
+        </figure>
+        <figure class="obj-tile">
+          <video class="obj-video" muted loop playsinline preload="none" poster="./static/images/objects/elevators.jpg" data-src="./static/videos/objects/elevators.mp4"></video>
+          <figcaption>Subway elevator</figcaption>
+        </figure>
+    </div>
+  </div>
+</section>
+
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">BibTeX</h2>
+    <div class="bib-box">
+      <button class="bib-copy" id="bib-copy" type="button">Copy</button>
+      <pre><code id="bib-text">@article{li2026building,
+  title   = {Building New York City with Agents},
+  author  = {Li, Zizhang and Esteves, Carlos and Wang, Haochen and Ho{\l}y{\'n}ski, Aleksander and
+             Snavely, Noah and Wu, Jiajun and Makadia, Ameesh},
+  journal = {arXiv preprint arXiv:xxxx.xxxxx},
+  year    = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered is-size-7">
+          <p>
+            This page is adapted from the <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a> website
+            template, licensed under
+            <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="./static/js/three.min.js"></script>
+<script src="./static/js/OrbitControls.js"></script>
+<script src="./static/js/RoomEnvironment.js"></script>
+<script src="./static/js/fflate.min.js"></script>
+<script src="./static/js/pbr_tex.js"></script>
+<script src="./static/js/bldviewer.js"></script>
+<script src="./static/js/bibtex.js"></script>
+<script src="./static/js/models3d.js"></script>
+<script src="./static/js/action.js"></script>
+<script src="./static/js/workflow.js"></script>
+<script src="./static/js/hierarchy.js"></script>
+<script src="./static/js/skills.js"></script>
+<script src="./static/js/objects.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+/* Skill merging section (skl-). */
+.skl-tabs { margin-top: 0.5rem; }
+/* the skill picker (user 11-27): a 2 x 5 grid of square tiles with a soft glow and gaps; the tiles shrink with the
+   page, so all five columns always fit */
+.skl-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, 2.2vw, 18px);
+  margin: 0.75rem 0 1.25rem; padding: 6px; container-type: inline-size; }
+.skl-tile { position: relative; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+  background: #fff; cursor: pointer; font: inherit;
+  box-shadow: 0 0 14px 2px rgba(60, 90, 150, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  transition: transform 0.15s, box-shadow 0.15s; }
+.skl-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4% 4% 18%; }
+.skl-tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.25em 0.3em 0.35em; color: #1f1f1f;
+  font-weight: 600; font-size: clamp(0.55rem, 2.3cqi, 0.82rem); line-height: 1.15; text-align: center;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.skl-tile:hover { transform: translateY(-2px); box-shadow: 0 0 16px 3px rgba(60, 80, 120, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.skl-tile.is-active { box-shadow: 0 0 0 2px #ef7a2e, 0 0 18px 4px rgba(239, 122, 46, 0.38); }
+.skl-panel { display: none; }
+.skl-panel.is-active { display: block; }
+.skl-video { width: 100%; display: block; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px #ececec; }
+.skl-head { font-weight: 600; margin-bottom: 0.4rem; }
+.skl-dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
+.skl-blue { background: #5b86e0; }
+.skl-orange { background: #ef7a2e; }
+.skl-note { font-size: 0.85rem; color: #555; margin: 0.45rem 0 0.25rem; }
+.skl-sig, .skl-calls { font-size: 0.72rem; line-height: 1.35; white-space: pre-wrap; word-break: break-word;
+  background: #f7f5f2; color: #333; padding: 0.55em 0.7em; border-radius: 5px; margin: 0.2rem 0 0; }
+.skl-calls { color: #9a4a14; }
