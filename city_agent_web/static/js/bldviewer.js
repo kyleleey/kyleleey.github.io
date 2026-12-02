@@ -220,8 +220,10 @@
       if (self.anim) self.stepAnim();
       self.controls.update();
       if (self.dirty || moving || self.controls.autoRotate) {
-        self.renderer.render(self.scene, self.cam);
+        if (self.opts.draw) self.opts.draw();       // a caller that draws several views itself (the agents grid)
+        else self.renderer.render(self.scene, self.cam);
         self.dirty = false;
+        if (self.opts.onrender) self.opts.onrender();
       }
     })();
   }
@@ -235,7 +237,8 @@
     this.dirty = true;
   };
 
-  BldViewer.prototype.load = function (id, cb) {
+  // keepView: keep the camera where the visitor left it (the agents section steps through variants of ONE building)
+  BldViewer.prototype.load = function (id, cb, keepView) {
     var self = this;
     this.loadingId = id;
     if (this.opts.onloading) this.opts.onloading(id);
@@ -243,7 +246,7 @@
       if (self.loadingId !== id) return;
       setTimeout(function () {         // let the spinner paint before the (synchronous) decode
         var d = decode(id);
-        self.build(d);
+        self.build(d, keepView);
         if (self.opts.onload) self.opts.onload(d.meta);
         if (cb) cb(d.meta);
       }, 20);
@@ -277,15 +280,32 @@
       new THREE.Quaternion().setFromEuler(urdfEuler(rpy)), new THREE.Vector3(1, 1, 1));
   }
 
-  BldViewer.prototype.build = function (d) {
-    var meta = d.meta, L = meta.links.length, self = this;
+  BldViewer.prototype.build = function (d, keepView) {
     if (this.root) {
       this.scene.remove(this.root);
       (this.batches || []).forEach(function (b) { b.mesh.geometry.dispose(); });
     }
     for (var k in this.mats) this.mats[k].dispose();
     this.mats = {};
-    this.meta = meta;
+    var m = this.makeModel(d);
+    this.meta = m.meta;
+    this.joints = m.joints;
+    this.parts = m.parts;
+    this.classCounts = m.classCounts;
+    this.batches = m.batches;
+    this.meshes = [];                          // (per-part meshes are gone; see this.parts / this.classCounts)
+    this.scene.add(m.root);
+    this.root = m.root;
+    this.applyLook();
+    this.setArticulation(this.t);
+    this.frame(keepView);
+  };
+
+  // One model's scene graph (root group, baked batches, joints at rest), not yet in the scene. build() shows one;
+  // the agents section's strip keeps several (addModel / removeModel).
+  BldViewer.prototype.makeModel = function (d) {
+    var meta = d.meta, L = meta.links.length, self = this;
+    var out = {meta: meta, joints: [], parts: [], classCounts: {}};
     // the kinematic tree at rest: each link's pose in the URDF root frame
     var jointOf = new Array(L).fill(null), kids = meta.links.map(function () { return []; });
     meta.joints.forEach(function (j) { jointOf[j.c] = j; kids[j.p].push(j.c); });
@@ -309,7 +329,6 @@
     var rootBone = new THREE.Bone();
     root.add(rootBone);
     var bones = [rootBone], boneW = [new THREE.Matrix4()], boneOf = new Int32Array(L);
-    this.joints = [];
     order.forEach(function (li) {
       if (!moving[li]) return;
       var j = jointOf[li], pb = boneOf[j.p];
@@ -325,7 +344,7 @@
         var lo = j.lo, hi = j.hi, target;
         if (j.t === 'continuous') { lo = 0; hi = Math.PI / 2; }
         if (lo <= 0 && hi >= 0) target = Math.abs(hi) >= Math.abs(lo) ? hi : lo; else target = hi;
-        self.joints.push({j: j, bone: bone, A: A, axis: new THREE.Vector3().fromArray(j.ax).normalize(),
+        out.joints.push({j: j, bone: bone, A: A, axis: new THREE.Vector3().fromArray(j.ax).normalize(),
                           lo: lo, hi: hi, target: target, base: (lo <= 0 && hi >= 0) ? 0 : lo});
       }
     });
@@ -345,8 +364,6 @@
     });
     var M = new THREE.Matrix4(), e = M.elements;
     var layerOf = (window.PBR_MAT || {})[meta.id] || [];      // material -> texture layer (-1: plain colour)
-    this.parts = [];
-    this.classCounts = {};
     meta.links.forEach(function (l, li) {
       l.v.forEach(function (v) {
         var g = d.geoms[v[0]], b = B[v[1] >= 0 && isGlass[v[1]] ? 1 : 0], n = g.pos.length / 3;
@@ -367,14 +384,14 @@
         for (var r = 0; r < g.idx.length; r++) b.idx[b.ni + r] = g.idx[r] + o;
         b.ranges.push([o, n, v[1], v[2], li, moving[li] ? 1 : 0]);
         b.nv += n; b.ni += g.idx.length;
-        self.parts.push({cls: v[2], x: e[12], y: e[13], z: e[14]});
-        self.classCounts[v[2]] = (self.classCounts[v[2]] || 0) + 1;
+        out.parts.push({cls: v[2], x: e[12], y: e[13], z: e[14]});
+        out.classCounts[v[2]] = (out.classCounts[v[2]] || 0) + 1;
       });
     });
     var skeleton = new THREE.Skeleton(bones.map(function (x) { return x; }));
     root.updateMatrixWorld(true);
     skeleton.calculateInverses();
-    this.batches = B.filter(function (b) { return b.nv > 0; }).map(function (b, k) {
+    out.batches = B.filter(function (b) { return b.nv > 0; }).map(function (b, k) {
       var geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(b.si, 4));
@@ -393,21 +410,42 @@
       mesh.bind(skeleton);
       return {mesh: mesh, ranges: b.ranges, glass: b === B[1]};
     });
-    this.meshes = [];                          // (per-part meshes are gone; see this.parts / this.classCounts)
-    this.scene.add(root);
-    this.root = root;
-    this.applyLook();
-    this.setArticulation(this.t);
-    this.frame();
+    out.root = root;
+    return out;
+  };
+
+  // Strip mode: extra models beside (or instead of) the main one, each with its own look applied.
+  BldViewer.prototype.addModel = function (m) {
+    (this.extra = this.extra || []).push(m);
+    this.scene.add(m.root);
+    this.applyLookModel(m.meta, m.batches);
+    this.dirty = true;
+  };
+  BldViewer.prototype.removeModel = function (m) {
+    this.scene.remove(m.root);
+    (m.batches || []).forEach(function (b) { b.mesh.geometry.dispose(); });
+    this.extra = (this.extra || []).filter(function (x) { return x !== m; });
+    this.dirty = true;
+  };
+  // Load + decode a model script without showing it (strip mode).
+  BldViewer.prototype.fetchModel = function (id, cb) {
+    loadScript(id, function () { setTimeout(function () { cb(decode(id)); }, 0); });
   };
 
   BldViewer.prototype.applyLook = function () {
-    var self = this, meta = this.meta, look = this.look;
+    var self = this;
+    if (this.meta) this.applyLookModel(this.meta, this.batches);
+    (this.extra || []).forEach(function (m) { self.applyLookModel(m.meta, m.batches); });
+    this.dirty = true;
+  };
+
+  BldViewer.prototype.applyLookModel = function (meta, batches) {
+    var self = this, look = this.look;
     if (!meta) return;
     var porc = look === 'geometry';
     var sem = meta.classes.map(function (c) { return self.cssColor(c[1]); });
     var see = look === 'rgb';                  // glass is see-through in the RGB look only
-    (this.batches || []).forEach(function (b) {
+    (batches || []).forEach(function (b) {
       var col = b.mesh.geometry.attributes.color, a = col.array, w = col.itemSize;
       b.ranges.forEach(function (r) {
         var c, al = 1;
@@ -480,14 +518,15 @@
     return 35 * Math.PI / 180;
   };
 
-  BldViewer.prototype.frame = function () {
+  BldViewer.prototype.frame = function (keepCam) {
     if (!this.root) return;
+    keepCam = keepCam && this.home;
     this.setArticulation(0);
     this.root.updateMatrixWorld(true);
     var box = new THREE.Box3().setFromObject(this.root);
     var size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     var rad = 0.5 * size.length();
-    var az = this.opts.az !== undefined && this.opts.az !== null && !this.opts.autoFront ?
+    var az = keepCam ? this.homeAz : this.opts.az !== undefined && this.opts.az !== null && !this.opts.autoFront ?
       this.opts.az * Math.PI / 180 : this.frontAzimuth(c) + (this.opts.azOffset || 32) * Math.PI / 180;
     var el = (this.opts.el !== undefined ? this.opts.el : 18) * Math.PI / 180;
     var dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
@@ -498,7 +537,7 @@
     var dist = rad / Math.sin(this.cam.fov * Math.PI / 360), margin = this.opts.margin || 0.86;
     this.cam.near = Math.max(0.05, rad / 400);
     this.cam.far = rad * 60;
-    for (var it = 0; it < 6; it++) {
+    for (var it = 0; it < 6 && !keepCam; it++) {
       this.cam.position.copy(c).addScaledVector(dir, dist);
       this.cam.lookAt(c);
       this.cam.updateMatrixWorld(true);
@@ -510,11 +549,17 @@
       }
       dist *= 0.35 + 0.65 * (mx / margin);
     }
-    this.cam.position.copy(c).addScaledVector(dir, dist);
-    this.controls.target.copy(c);
-    this.controls.maxDistance = dist * 4;
-    this.controls.minDistance = rad * 0.02;
-    this.home = {pos: this.cam.position.clone(), tgt: c.clone()};
+    if (!keepCam) {
+      this.cam.position.copy(c).addScaledVector(dir, dist);
+      this.controls.target.copy(c);
+      this.controls.maxDistance = dist * 4;
+      this.controls.minDistance = rad * 0.02;
+      this.home = {pos: this.cam.position.clone(), tgt: c.clone()};
+      this.homeAz = az;
+    } else {
+      this.cam.updateProjectionMatrix();
+      this.controls.maxDistance = Math.max(this.controls.maxDistance, dist * 4);
+    }
     var g = this.ground;
     g.position.set(c.x, box.min.y - 0.02, c.z);
     g.scale.set(rad * 8, rad * 8, 1);

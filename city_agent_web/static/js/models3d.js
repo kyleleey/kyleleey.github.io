@@ -53,17 +53,30 @@
     viewer.load(m.id);
   }
 
-  // the picker (user 11-27): a 5 x 5 grid of square tiles, the building's render with its name below it
+  // the picker (user 11-27; photos 12-02): a 5 x 5 grid of 2:1 tiles, a real photo of the building behind its name,
+  // or, where no licence-checked photo shows the building, its location in text
   var gal = document.getElementById('bv-gallery');
   models.forEach(function (m, i) {
     var d = document.createElement('button');
     d.className = 'bv-card';
     d.type = 'button';
     d.title = m.name;
-    d.innerHTML = '<img src="static/images/models/card_' + m.id + '.jpg" alt="" loading="lazy"><span>' + m.name + '</span>';
+    if (m.photo) d.innerHTML = '<img src="' + m.photo + '" alt="" loading="lazy"><span>' + m.name + '</span>';
+    else {
+      d.classList.add('is-text');
+      d.innerHTML = '<em>' + (m.place || []).join('<br>') + '</em><span>' + m.name + '</span>';
+    }
     d.addEventListener('click', function () { select(i); });
     gal.appendChild(d);
   });
+  var cred = document.getElementById('bv-credits');
+  if (cred) {
+    var lines = models.filter(function (m) { return m.credit; }).map(function (m) {
+      return '<li>' + m.name + ': ' + m.credit + '</li>';
+    });
+    if (lines.length) cred.querySelector('ul').innerHTML = lines.join('');
+    else cred.style.display = 'none';
+  }
 
   document.querySelectorAll('#bv-looks button').forEach(function (b) {
     b.addEventListener('click', function () {
