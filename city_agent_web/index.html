@@ -17,6 +17,53 @@
 </head>
 <body>
 
+<style>
+  .resource-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background:rgb(35, 38, 59);
+        color: #FFFFFF !important;
+        border-radius: 30px;
+        padding: 8px 16px 9px;
+        transition: transform 200ms;
+        box-shadow: rgba(0, 0, 0, 0.12) 0px 1px 1px, rgba(0, 0, 0, 0.24) 0px 1px 1px;
+        text-decoration: none;
+
+        font-family: 'Mulish', sans-serif;
+        font-weight: 500;
+        line-height: 1.5rem;
+        font-size: 1.0rem;
+    }
+
+    .resource-button:hover{
+        color: #FFFFFF !important;
+        text-decoration: underline;
+        text-decoration-color: #FFFFFF;
+    }
+
+    .resource-button:visited {
+        color: #FFFFFF !important;
+    }
+
+    .button-icon {
+        width: 24px;
+        height: 24px;
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+    .list-inline {
+        padding-left: 0;
+        list-style: none;
+    }
+    .list-inline-item {
+        display: inline-block;
+    }
+    .mt-m4 {
+        margin-top: -1.5rem;
+    }
+</style>
+
 <section class="hero">
   <div class="hero-body">
     <div class="container is-max-desktop">
@@ -37,6 +84,26 @@
             <span class="author-block"><sup>2</sup>Google Research</span>
             <span class="author-block"><sup>3</sup>Google DeepMind</span>
           </div>
+
+          <div class="row" id="resources" style="margin-top: 3rem;">
+              <div class="col text-center mt-m4">
+                  <ul class="list-inline">
+                      <li class="list-inline-item">
+                          <a href="https://arxiv.org/abs/2612.07444" class="resource-button">
+                              <img src="static/icons/paper_icon_rev.png" class="button-icon">
+                              Paper
+                          </a>
+                      </li>
+                      <li class="list-inline-item">
+                          <a href="" class="resource-button">
+                              <img src="static/icons/twitter_icon_rev.png" class="button-icon">
+                              TL;DR
+                          </a>
+                      </li>
+                  </ul>
+              </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -822,7 +889,7 @@ add_roof_hvac_units(b, form=&quot;fan_unit&quot;, count=3)</pre>
   title   = {Building New York City with Agents},
   author  = {Li, Zizhang and Esteves, Carlos and Wang, Haochen and Ho{\l}y{\'n}ski, Aleksander and
              Snavely, Noah and Wu, Jiajun and Makadia, Ameesh},
-  journal = {arXiv preprint arXiv:xxxx.xxxxx},
+  journal = {arXiv preprint arXiv:2612.07444},
   year    = {2026}
 }</code></pre>
     </div>
